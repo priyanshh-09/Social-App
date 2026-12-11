@@ -5,6 +5,7 @@ import Notification from "../Models/Notification.js";
 import { getIO } from "../Utils/socket.js";
 
 
+
 const postComment = async (req, res, next) => {
   try {
     const { postId } = req.params;
@@ -30,45 +31,52 @@ const postComment = async (req, res, next) => {
       });
     }
 
-   const newComment = await Comment.create({
-     content: content.trim(),
-     author: req.userId,
-     post: postId,
-   });
+    const newComment = await Comment.create({
+      content: content.trim(),
+      author: req.userId,
+      post: postId,
+    });
 
-   const comment = await Comment.findById(newComment._id).populate(
-     "author",
-     "name",
-   );
+    const comment = await Comment.findById(newComment._id).populate(
+      "author",
+      "name",
+    );
 
-if (post.author.toString() !== req.userId.toString()) {
-    await Notification.create({
+    if (post.author.toString() !== req.userId.toString()) {
+      const notification = await Notification.create({
         recipient: post.author,
         sender: req.userId,
         type: "comment",
         post: post._id,
-        comment: comment._id
+        comment: comment._id,
+      });
+
+      getIO().to(`user:${post.author.toString()}`).emit("newNotification", {
+        notificationId: notification._id.toString(),
+        recipient: post.author.toString(),
+        sender: req.userId.toString(),
+        type: "comment",
+        post: post._id.toString(),
+        comment: comment._id.toString(),
+        createdAt: notification.createdAt,
+      });
+    }
+
+    getIO().emit("newComment", {
+      postId: post._id.toString(),
+      comment,
     });
-}
 
-getIO().emit("newComment", {
-  postId: post._id.toString(),
-  comment,
-});
-
-return res.status(201).json({
+    return res.status(201).json({
       message: "Comment added successfully",
       comment,
     });
   } catch (error) {
     console.log(error);
     next(error);
-
-    // return res.status(500).json({
-    //   message: "Server error",
-    // });
   }
 };
+
 
 const getComment = async (req, res) => {
   try {

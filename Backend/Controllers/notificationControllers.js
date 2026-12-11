@@ -5,12 +5,20 @@ const getNotifications = async (req, res, next) => {
     const notifications = await Notification.find({
       recipient: req.userId,
     })
-      .populate("sender", "name email")
+      .populate("sender", "name email profilePicture")
       .populate("post", "content")
-      .sort({ createdAt: -1 });
+      .populate("comment", "content")
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    const unreadCount = await Notification.countDocuments({
+      recipient: req.userId,
+      isRead: false,
+    });
 
     return res.status(200).json({
       notifications,
+      unreadCount,
     });
   } catch (error) {
     next(error);
@@ -21,17 +29,14 @@ const markNotificationAsRead = async (req, res, next) => {
   try {
     const { notificationId } = req.params;
 
-    const notification = await Notification.findById(notificationId);
+    const notification = await Notification.findOne({
+      _id: notificationId,
+      recipient: req.userId,
+    });
 
     if (!notification) {
       return res.status(404).json({
         message: "Notification not found",
-      });
-    }
-
-    if (notification.recipient.toString() !== req.userId.toString()) {
-      return res.status(403).json({
-        message: "You cannot update this notification",
       });
     }
 
@@ -48,4 +53,24 @@ const markNotificationAsRead = async (req, res, next) => {
   }
 };
 
-export { getNotifications, markNotificationAsRead };
+const markAllNotificationsAsRead = async (req, res, next) => {
+  try {
+    await Notification.updateMany(
+      {
+        recipient: req.userId,
+        isRead: false,
+      },
+      {
+        $set: { isRead: true },
+      },
+    );
+
+    return res.status(200).json({
+      message: "All notifications marked as read",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export { getNotifications, markNotificationAsRead, markAllNotificationsAsRead };

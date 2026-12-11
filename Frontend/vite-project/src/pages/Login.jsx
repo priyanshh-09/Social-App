@@ -1,52 +1,147 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { loginUser } from "../services/api";
 
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
     try {
-      const data = await loginUser({
-        email,
+      setIsLoading(true);
+
+      await loginUser({
+        email: email.trim(),
         password,
       });
 
-      console.log(data);
-
       navigate("/home");
     } catch (error) {
-      console.log(error.message);
+      setError(error.message || "Login failed. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <div>
-      <h1>Login</h1>
+    <main className="flex min-h-screen items-center justify-center bg-base-200 px-4 py-10 text-base-content transition-colors duration-300">
+      <div className="w-full max-w-md">
+        {/* Brand */}
+        <Link to="/" className="mb-8 flex items-center justify-center gap-3">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-violet-600 to-blue-600 text-2xl font-black text-white shadow-lg shadow-violet-500/25">
+            S
+          </span>
+          <span className="text-2xl font-black tracking-tight">
+            Social<span className="text-primary">App</span>
+          </span>
+        </Link>
 
-      <form onSubmit={handleSubmit}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+        {/* Login card */}
+        <section className="card overflow-hidden border border-base-300 bg-base-100 shadow-2xl shadow-base-300/20">
+          <div className="h-2 bg-linear-to-r from-violet-600 via-fuchsia-500 to-blue-500" />
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+          <div className="card-body gap-6 p-6 sm:p-9">
+            <div className="text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10 text-3xl">
+                👋
+              </div>
 
-        <button type="submit">Login</button>
-      </form>
-    </div>
+              <h1 className="text-3xl font-black tracking-tight">
+                Welcome back!
+              </h1>
+
+              <p className="mt-2 text-sm leading-6 text-base-content/60">
+                Sign in to reconnect with your community.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="form-control">
+                <label htmlFor="email" className="label">
+                  <span className="label-text font-semibold">
+                    Email address
+                  </span>
+                </label>
+
+                <input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  required
+                  className="input input-bordered w-full rounded-xl focus:border-primary"
+                />
+              </div>
+
+              <div className="form-control">
+                <label htmlFor="password" className="label">
+                  <span className="label-text font-semibold">Password</span>
+                </label>
+
+                <input
+                  id="password"
+                  type="password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  className="input input-bordered w-full rounded-xl focus:border-primary"
+                />
+              </div>
+
+              {error && (
+                <div role="alert" className="alert alert-error text-sm">
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isLoading || !email.trim() || !password}
+                className="btn btn-primary w-full rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-md shadow-violet-500/20 hover:from-violet-700 hover:to-blue-700"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="loading loading-spinner loading-sm" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign in →"
+                )}
+              </button>
+            </form>
+
+            <div className="divider text-xs text-base-content/40">
+              NEW HERE?
+            </div>
+
+            <p className="text-center text-sm text-base-content/70">
+              Don't have an account?{" "}
+              <Link
+                to="/signup"
+                className="font-bold text-primary hover:underline"
+              >
+                Create account
+              </Link>
+            </p>
+          </div>
+        </section>
+
+        <p className="mt-6 text-center text-xs text-base-content/50">
+          Connect. Share. Belong.
+        </p>
+      </div>
+    </main>
   );
 }
 

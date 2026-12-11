@@ -4,13 +4,13 @@ import { getProfile, updateProfile } from "../services/api";
 
 function Profile() {
   const [user, setUser] = useState(null);
-  const [posts, setPosts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [profilePicture, setProfilePicture] = useState(null);
+  const [previewImage, setPreviewImage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -45,6 +45,18 @@ function Profile() {
     };
   }, []);
 
+  const handleCancelChanges = () => {
+    setName(user?.name || "");
+    setBio(user?.bio || "");
+    setProfilePicture(null);
+    setPreviewImage("");
+
+    const fileInput = document.getElementById("profilePicture");
+    if (fileInput) fileInput.value = "";
+
+    setMessage("");
+  };
+
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
 
@@ -66,6 +78,7 @@ function Profile() {
       setName(data.user.name || "");
       setBio(data.user.bio || "");
       setProfilePicture(null);
+      setPreviewImage("");
 
       const fileInput = document.getElementById("profilePicture");
       if (fileInput) fileInput.value = "";
@@ -127,7 +140,7 @@ function Profile() {
         {/* Profile overview */}
         {user && (
           <section className="card overflow-hidden border border-base-300 bg-base-100 shadow-xl shadow-base-300/10">
-            <div className="relative h-32 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-blue-600 sm:h-44">
+            <div className="relative h-32 bg-linear-to-r from-violet-700 via-fuchsia-600 to-blue-600 sm:h-44">
               <div className="absolute right-4 top-4 rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
                 My account
               </div>
@@ -136,10 +149,10 @@ function Profile() {
             <div className="card-body gap-5 p-5 sm:p-7">
               <div className="-mt-16 flex items-end gap-4 sm:-mt-20">
                 <div className="avatar">
-                  <div className="h-24 w-24 rounded-3xl border-4 border-base-100 bg-gradient-to-br from-violet-600 to-blue-600 shadow-lg sm:h-32 sm:w-32">
+                  <div className="h-24 w-24 rounded-3xl border-4 border-base-100 bg-linear-to-br from-violet-600 to-blue-600 shadow-lg sm:h-32 sm:w-32">
                     {user.profilePicture?.url ? (
                       <img
-                        src={user.profilePicture.url}
+                        src={previewImage || user.profilePicture.url}
                         alt={`${user.name}'s profile`}
                         className="h-full w-full object-cover"
                       />
@@ -153,13 +166,13 @@ function Profile() {
               </div>
 
               <div>
-                <h2 className="break-words text-2xl font-black sm:text-3xl">
+                <h2 className="wrap-break-word text-2xl font-black sm:text-3xl">
                   {user.name}
                 </h2>
                 <p className="mt-1 break-all text-sm text-base-content/60">
                   {user.email}
                 </p>
-                <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-base-content/80 sm:text-base">
+                <p className="mt-4 whitespace-pre-wrap wrap-break-word text-sm leading-7 text-base-content/80 sm:text-base">
                   {user.bio ||
                     "You haven't added a bio yet. Tell your community about yourself!"}
                 </p>
@@ -225,11 +238,28 @@ function Profile() {
                   id="profilePicture"
                   type="file"
                   accept="image/*"
-                  onChange={(e) =>
-                    setProfilePicture(e.target.files?.[0] || null)
-                  }
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setProfilePicture(file);
+                    setPreviewImage(file ? URL.createObjectURL(file) : "");
+                  }}
                   className="file-input file-input-bordered w-full rounded-xl"
                 />
+
+                {/* Profile picture preview — ADD HERE */}
+                {(previewImage || user?.profilePicture?.url) && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-sm font-semibold">
+                      Profile picture preview
+                    </p>
+                    <img
+                      src={previewImage || user.profilePicture.url}
+                      alt="Profile picture preview"
+                      className="h-24 w-24 rounded-2xl border border-base-300 object-cover shadow-md"
+                    />
+                  </div>
+                )}
+
                 <p className="mt-2 text-xs text-base-content/50">
                   Choose an image to update your profile picture.
                 </p>
@@ -248,11 +278,20 @@ function Profile() {
                 </div>
               )}
 
-              <div className="flex justify-end border-t border-base-300 pt-4">
+              <div className="flex flex-col-reverse gap-3 border-t border-base-300 pt-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={handleCancelChanges}
+                  disabled={isSaving}
+                  className="btn btn-outline rounded-xl px-6"
+                >
+                  Cancel changes
+                </button>
+
                 <button
                   type="submit"
                   disabled={isSaving || !name.trim()}
-                  className="btn btn-primary rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-6 text-white"
+                  className="btn btn-primary rounded-xl bg-linear-to-r from-violet-600 to-blue-600 px-6 text-white"
                 >
                   {isSaving ? (
                     <>
@@ -267,7 +306,6 @@ function Profile() {
             </form>
           </div>
         </section>
-
       </main>
     </div>
   );

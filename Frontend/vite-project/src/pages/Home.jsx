@@ -51,7 +51,7 @@ function Home() {
 
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
             Home{" "}
-            <span className="bg-gradient-to-r from-violet-600 via-fuchsia-500 to-blue-500 bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-violet-600 via-fuchsia-500 to-blue-500 bg-clip-text text-transparent">
               Feed
             </span>
           </h1>

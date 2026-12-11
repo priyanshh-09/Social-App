@@ -97,3 +97,27 @@ export const followUser = async (userId) => {
 export const getUserPosts = async (userId) => {
   return apiRequest(`/users/${userId}/posts`);
 };
+
+// Get all notifications
+export const getNotifications = async () => {
+  return apiRequest("/notifications");
+};
+
+// Mark a single notification as read
+export const markNotificationAsRead = async (notificationId) => {
+  return apiRequest(`/notifications/${notificationId}/read`, {
+    method: "PATCH",
+  });
+};
+
+// Mark all notifications as read
+export const markAllNotificationsAsRead = async () => {
+  return apiRequest("/notifications/read-all", {
+    method: "PATCH",
+  });
+};
+
+export const resharePost = async (postId) =>
+  apiRequest(`/posts/${postId}/reshare`, {
+    method: "POST",
+  });

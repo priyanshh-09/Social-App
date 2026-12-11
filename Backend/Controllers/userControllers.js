@@ -98,85 +98,96 @@ const getUserPosts = async (req, res, next) => {
 
 
 
+
 const followUser = async (req, res, next) => {
-    try {
-        const targetUserId = req.params.userId;
-        const currentUserId = req.userId;
+  try {
+    const targetUserId = req.params.userId;
+    const currentUserId = req.userId;
 
-        if (targetUserId === currentUserId) {
-            return res.status(400).json({
-                message: "You cannot follow yourself"
-            });
-        }
-
-        const currentUser = await User.findById(currentUserId);
-        const targetUser = await User.findById(targetUserId);
-
-        if (!targetUser) {
-            return res.status(404).json({
-                message: "User not found"
-            });
-        }
-
-        const alreadyFollowing = currentUser.following.some(
-            (id) => id.toString() === targetUserId
-        );
-
-        // UNFOLLOW
-        if (alreadyFollowing) {
-            currentUser.following = currentUser.following.filter(
-                (id) => id.toString() !== targetUserId
-            );
-
-            targetUser.followers = targetUser.followers.filter(
-                (id) => id.toString() !== currentUserId
-            );
-
-            await currentUser.save();
-            await targetUser.save();
-
-            getIO().to(`user:${targetUserId}`).emit("followersUpdated", {
-              followersCount: targetUser.followers.length,
-              followerId: currentUserId,
-              isFollowing: false,
-            });
-
-            return res.status(200).json({
-                message: "User unfollowed",
-                isFollowing: false,
-                followersCount: targetUser.followers.length
-            });
-        }
-
-        // FOLLOW
-        currentUser.following.push(targetUserId);
-        targetUser.followers.push(currentUserId);
-
-        await currentUser.save();
-        await targetUser.save();
-
-        getIO().to(`user:${targetUserId}`).emit("followersUpdated", {
-          followersCount: targetUser.followers.length,
-          followerId: currentUserId,
-          isFollowing: true,
-        });
-
-        await Notification.create({
-            recipient: targetUserId,
-            sender: currentUserId,
-            type: "follow",
-        });
-
-        return res.status(200).json({
-            message: "User followed",
-            isFollowing: true,
-            followersCount: targetUser.followers.length
-        });
-
-    } catch (error) {
-        next(error);
+    if (targetUserId === currentUserId) {
+      return res.status(400).json({
+        message: "You cannot follow yourself",
+      });
     }
+
+    const currentUser = await User.findById(currentUserId);
+    const targetUser = await User.findById(targetUserId);
+
+    if (!targetUser) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    const alreadyFollowing = currentUser.following.some(
+      (id) => id.toString() === targetUserId,
+    );
+
+    // UNFOLLOW
+    if (alreadyFollowing) {
+      currentUser.following = currentUser.following.filter(
+        (id) => id.toString() !== targetUserId,
+      );
+
+      targetUser.followers = targetUser.followers.filter(
+        (id) => id.toString() !== currentUserId,
+      );
+
+      await currentUser.save();
+      await targetUser.save();
+
+      getIO().to(`user:${targetUserId}`).emit("followersUpdated", {
+        followersCount: targetUser.followers.length,
+        followerId: currentUserId,
+        isFollowing: false,
+      });
+
+      return res.status(200).json({
+        message: "User unfollowed",
+        isFollowing: false,
+        followersCount: targetUser.followers.length,
+      });
+    }
+
+    // FOLLOW
+    currentUser.following.push(targetUserId);
+    targetUser.followers.push(currentUserId);
+
+    await currentUser.save();
+    await targetUser.save();
+
+    getIO().to(`user:${targetUserId}`).emit("followersUpdated", {
+      followersCount: targetUser.followers.length,
+      followerId: currentUserId,
+      isFollowing: true,
+    });
+
+    // Create follow notification
+    const notification = await Notification.create({
+      recipient: targetUserId,
+      sender: currentUserId,
+      type: "follow",
+    });
+
+    // Send real-time notification
+    getIO().to(`user:${targetUserId}`).emit("newNotification", {
+      notificationId: notification._id.toString(),
+      recipient: targetUserId.toString(),
+      sender: currentUserId.toString(),
+      type: "follow",
+      createdAt: notification.createdAt,
+    });
+
+    return res.status(200).json({
+      message: "User followed",
+      isFollowing: true,
+      followersCount: targetUser.followers.length,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
+
 
 
 const getFollowers = async (req, res, next) => {

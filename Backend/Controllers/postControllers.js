@@ -212,14 +212,24 @@ const likePost = async (req, res, next) => {
       userId: req.userId.toString(),
     });
 
-    if (!alreadyLiked && post.author.toString() !== req.userId.toString()) {
-      await Notification.create({
-        recipient: post.author,
-        sender: req.userId,
-        type: "like",
-        post: post._id,
-      });
-    }
+   if (!alreadyLiked && post.author.toString() !== req.userId.toString()) {
+     const notification = await Notification.create({
+       recipient: post.author,
+       sender: req.userId,
+       type: "like",
+       post: post._id,
+     });
+
+     // Send real-time notification to the post owner
+     getIO().to(`user:${post.author.toString()}`).emit("newNotification", {
+       notificationId: notification._id,
+       recipient: post.author.toString(),
+       sender: req.userId.toString(),
+       type: "like",
+       post: post._id.toString(),
+       createdAt: notification.createdAt,
+     });
+   }
 
     return res.status(200).json({
       message: alreadyLiked ? "Post unliked" : "Post liked",
@@ -234,48 +244,83 @@ const likePost = async (req, res, next) => {
   }
 }
 
+
 const resharePost = async (req, res, next) => {
   try {
     const { postId } = req.params;
+    const currentUserId = req.userId;
 
+    // Find the original post
     const originalPost = await Post.findById(postId);
 
     if (!originalPost) {
-      throw new AppError("Post not found", 404);
+      return res.status(404).json({
+        message: "Post not found",
+      });
     }
 
-    // if (!originalPost) {
-    //   return res.status(404).json({
-    //     message: "Post not found",
-    //   });
-    
+    // Prevent resharing your own post
+    if (originalPost.author.toString() === currentUserId.toString()) {
+      return res.status(400).json({
+        message: "You cannot reshare your own post",
+      });
+    }
 
-    const reshare = await Post.create({
-      content: originalPost.content,
-      author: req.userId,
+    // Prevent duplicate reshares by the same user
+    const existingReshare = await Post.findOne({
+      author: currentUserId,
       resharedFrom: originalPost._id,
     });
 
+    if (existingReshare) {
+      return res.status(400).json({
+        message: "You have already reshared this post",
+      });
+    }
+
+    // Create a new reshare document
+    const reshare = await Post.create({
+      content: originalPost.content,
+      author: currentUserId,
+      resharedFrom: originalPost._id,
+    });
+
+    // Create notification for original post owner
+    const notification = await Notification.create({
+      recipient: originalPost.author,
+      sender: currentUserId,
+      type: "reshare",
+      post: originalPost._id,
+    });
+
+    // Send real-time notification
+    getIO()
+      .to(`user:${originalPost.author.toString()}`)
+      .emit("newNotification", {
+        notificationId: notification._id.toString(),
+        recipient: originalPost.author.toString(),
+        sender: currentUserId.toString(),
+        type: "reshare",
+        post: originalPost._id.toString(),
+        createdAt: notification.createdAt,
+      });
+
     return res.status(201).json({
       message: "Post reshared successfully",
-      post: reshare,
+      reshare,
     });
   } catch (error) {
-    console.log(error);
     next(error);
-    // return res.status(500).json({
-    //   message: "Server error",
-    // });
   }
 };
 
+
+
 const getFeed = async (req, res, next) => {
   try {
-
-     const page = parseInt(req.query.page) || 1;
-     const limit = parseInt(req.query.limit) || 10;
-
-     const skip = (page - 1) * limit;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
 
     // 1. Find the logged-in user
     const currentUser = await User.findById(req.userId);
@@ -286,50 +331,77 @@ const getFeed = async (req, res, next) => {
       });
     }
 
-    // 2. Get the IDs of people I follow
-    const followingIds = currentUser.following;
+    // 2. Get IDs of users I follow + my own ID
+    const feedUserIds = [...currentUser.following, req.userId];
 
-    // 3. Add my own ID
-    const feedUserIds = [...followingIds, req.userId];
-
-    // 4. Find posts made by these users
+    // 3. Fetch posts and populate reshare information
     const posts = await Post.find({
       author: { $in: feedUserIds },
     })
-      .populate("author", "name email")
+      .populate("author", "name email profilePicture")
+      .populate({
+        path: "resharedFrom",
+        populate: {
+          path: "author",
+          select: "name email profilePicture",
+        },
+      })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
 
-    // 5. Add extra information to every post
+    // 4. Add extra details to every post
     const postsWithDetails = await Promise.all(
       posts.map(async (post) => {
-        // Number of likes
-        const likesCount = post.likes.length;
+        // Get the original post
+        const originalPost = post.resharedFrom || post;
 
-        // Did the logged-in user like this post?
-        const isLiked = post.likes.some(
+        // Calculate likes of original post
+        const likesCount = originalPost.likes.length;
+
+        const isLiked = originalPost.likes.some(
           (userId) => userId.toString() === req.userId.toString(),
         );
 
-        // Get comments for this post
+        // Get comments of original post
         const comments = await Comment.find({
-          post: post._id,
+          post: originalPost._id,
         })
-          .populate("author", "name email")
+          .populate("author", "name email profilePicture")
           .sort({ createdAt: -1 });
+
+        // Calculate total reshares
+        const reshareCount = await Post.countDocuments({
+          resharedFrom: originalPost._id,
+        });
+
+        // Check whether current user has reshared it
+        const isReshared = await Post.exists({
+          author: req.userId,
+          resharedFrom: originalPost._id,
+        });
 
         return {
           ...post.toObject(),
+
+          // Original post information
+          originalPost: originalPost.toObject(),
+
+          // Reshare information
+          isReshare: Boolean(post.resharedFrom),
+
+          // Engagement information
           likesCount,
           isLiked,
           commentsCount: comments.length,
           comments,
+          reshareCount,
+          isReshared: Boolean(isReshared),
         };
       }),
     );
 
-    // 6. Send the feed
+    // 5. Send feed response
     return res.status(200).json({
       posts: postsWithDetails,
     });
@@ -387,6 +459,8 @@ const getUserPosts = async (req, res, next) => {
     next(error);
   }
 };
+
+
 
 
 export {
