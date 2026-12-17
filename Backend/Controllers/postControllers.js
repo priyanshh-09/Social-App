@@ -383,14 +383,12 @@ const getFeed = async (req, res, next) => {
 
         return {
           ...post.toObject(),
-
-          // Original post information
           originalPost: originalPost.toObject(),
 
-          // Reshare information
           isReshare: Boolean(post.resharedFrom),
 
-          // Engagement information
+          isOwner: post.author._id?.toString() === req.userId.toString(),
+
           likesCount,
           isLiked,
           commentsCount: comments.length,

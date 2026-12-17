@@ -138,7 +138,17 @@ function Home() {
           ) : (
             <div className="space-y-5">
               {posts.map((post) => (
-                <PostCard key={post._id} post={post} />
+                <PostCard
+                  key={post._id}
+                  post={post}
+                  onPostDeleted={(deletedPostId) => {
+                    setPosts((previousPosts) =>
+                      previousPosts.filter(
+                        (item) => item._id !== deletedPostId,
+                      ),
+                    );
+                  }}
+                />
               ))}
             </div>
           )}

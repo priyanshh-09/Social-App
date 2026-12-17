@@ -2,9 +2,14 @@
 import { useEffect, useState } from "react";
 import { socket } from "../services/socket";
 import { Link } from "react-router";
-import { likePost, postComment, resharePost } from "../services/api";
+import {
+  likePost,
+  postComment,
+  resharePost,
+  deletePost,
+} from "../services/api";
 
-function PostCard({ post }) {
+function PostCard({ post, onPostDeleted }) {
   const originalPost = post.originalPost || post;
   const contentPostId = originalPost._id;
 
@@ -22,6 +27,7 @@ function PostCard({ post }) {
   const [isReshareLoading, setIsReshareLoading] = useState(false);
 
   const [toast, setToast] = useState(null);
+  const [isDeleteLoading, setIsDeleteLoading] = useState(false);
 
   // Sync post data
   useEffect(() => {
@@ -105,6 +111,35 @@ function PostCard({ post }) {
       });
     } finally {
       setIsLikeLoading(false);
+    }
+  };
+
+  // Delete post
+  const handleDelete = async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this post?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setIsDeleteLoading(true);
+
+      await deletePost(post._id);
+
+      onPostDeleted?.(post._id);
+
+      setToast({
+        type: "success",
+        message: "Post deleted successfully!",
+      });
+    } catch (error) {
+      setToast({
+        type: "error",
+        message: error.message || "Failed to delete post",
+      });
+    } finally {
+      setIsDeleteLoading(false);
     }
   };
 
@@ -223,9 +258,23 @@ function PostCard({ post }) {
             </p>
           </div>
 
-          <span className="badge badge-outline border-violet-400/40 text-violet-600 dark:text-violet-300">
-            {post.isReshare ? "Reshared post" : "Post"}
-          </span>
+          {/* Post badge and Delete button */}
+          <div className="flex items-center gap-2">
+            <span className="badge badge-outline border-violet-400/40 text-violet-600 dark:text-violet-300">
+              {post.isReshare ? "Reshared post" : "Post"}
+            </span>
+
+            {post.isOwner && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleteLoading}
+                className="btn btn-ghost btn-sm text-error"
+              >
+                {isDeleteLoading ? "Deleting..." : "🗑️ Delete"}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Original post content */}

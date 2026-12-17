@@ -121,3 +121,8 @@ export const resharePost = async (postId) =>
   apiRequest(`/posts/${postId}/reshare`, {
     method: "POST",
   });
+
+export const deletePost = async (postId) =>
+  apiRequest(`/posts/${postId}`, {
+    method: "DELETE",
+  });
