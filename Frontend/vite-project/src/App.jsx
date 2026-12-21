@@ -7,7 +7,7 @@ import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
-import UserProfile from "./pages/UserProfile";
+import UserProfile from "./pages/Userprofile";
 
 
 function App() {
