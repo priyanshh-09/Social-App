@@ -25,7 +25,11 @@ const httpServer = createServer(app);
 
 const io = new Server(httpServer, {
   cors: {
-    origin: "http://localhost:5173",
+    origin: [
+      "http://localhost:5173",
+      "https://social-app-or22-wheat.vercel.app",
+    ],
+    methods: ["GET", "POST"],
     credentials: true,
   },
 });
@@ -73,10 +77,15 @@ io.on("connection", (socket) => {
     });
 });
 
-app.use(cors({
-  origin:"http://localhost:5173",
-  credentials:true
-}))
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5173",
+      "https://social-app-or22-wheat.vercel.app",
+    ],
+    credentials: true,
+  }),
+);
 
 app.use(express.json());
 app.use(cookieParser());
